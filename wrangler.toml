@@ -1,0 +1,35 @@
+# Personal CRM Worker. Workers Free only: no cron, no Durable Objects, no custom domain, no paid add-ons.
+# Public repo: no live IDs or phone numbers here. Keep the real D1 database_id in an uncommitted
+# wrangler.local.toml (see docs/messaging.md) and deploy with `npx wrangler deploy --config wrangler.local.toml`.
+# Owner phone, shared line, webhook secret, and Sendblue keys are Worker secrets, never vars.
+
+name = "personal-crm"
+main = "src/messaging/worker.ts"
+compatibility_date = "2025-09-01"
+
+# Default workers.dev URL. Webhook path: /webhooks/sendblue
+workers_dev = true
+
+[observability]
+enabled = false
+
+# D1 (Free tier). Placeholder ID: replace only in the uncommitted local config.
+[[d1_databases]]
+binding = "DB"
+database_name = "personal-crm"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Queues (Free tier). The producer is the webhook; the consumer runs the job handler on the same Worker.
+[[queues.producers]]
+queue = "personal-crm-inbound"
+binding = "INBOUND_QUEUE"
+
+[[queues.consumers]]
+queue = "personal-crm-inbound"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 5
+
+[vars]
+TIMEZONE = "America/Los_Angeles"

@@ -1,0 +1,15 @@
+{
+  "_comment": "SYNTHETIC. Sender is not the owner allowlist entry. Must be ignored with no work enqueued.",
+  "content": "Met Sam Example at the test meetup. Send them the repo Friday.",
+  "is_outbound": false,
+  "status": "RECEIVED",
+  "message_handle": "00000000-0000-4000-8000-000000000003",
+  "date_sent": "2027-01-05T18:05:00.000Z",
+  "from_number": "+15550009999",
+  "number": "+15550009999",
+  "to_number": "+15550000000",
+  "media_url": "",
+  "message_type": "message",
+  "group_id": "",
+  "service": "iMessage"
+}

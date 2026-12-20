@@ -1,0 +1,16 @@
+{
+  "_comment": "SYNTHETIC group-chat message. Out of scope for v1, must be ignored.",
+  "content": "Anyone free Friday?",
+  "is_outbound": false,
+  "status": "RECEIVED",
+  "message_handle": "00000000-0000-4000-8000-000000000004",
+  "date_sent": "2027-01-05T18:10:00.000Z",
+  "from_number": "+15550000001",
+  "number": "+15550000001",
+  "to_number": "+15550000000",
+  "media_url": "",
+  "message_type": "message",
+  "group_id": "00000000-0000-4000-8000-0000000000aa",
+  "participants": ["+15550000001", "+15550000002", "+15550000000"],
+  "service": "iMessage"
+}
