@@ -89,7 +89,9 @@ function fakeAttio(seed: SeedPerson[]) {
       if (faults.listNotesStatus !== 200) return json(faults.listNotesStatus, { error: "down" });
       const parent = url.searchParams.get("parent_record_id");
       const offset = Number(url.searchParams.get("offset") ?? "0");
-      const limit = Number(url.searchParams.get("limit") ?? "100");
+      const limit = Number(url.searchParams.get("limit") ?? "10");
+      // Documented Attio range is 1-50. Reject anything else so a bad page size fails the tests.
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return json(400, { error: "limit must be 1-50" });
       const mine = notes.filter((n) => n.parentId === parent);
       const page = mine.slice(offset, offset + limit).map((n) => ({
         id: { note_id: n.id },

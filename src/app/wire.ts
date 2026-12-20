@@ -1,6 +1,6 @@
-import { Config, type Budget, type Extractor, type InboundMessage, type Intent, type LocalCommand } from "../contracts";
+import { Config, type ActionResult, type Budget, type CalendarConnector, type CrmConnector, type Extractor, type InboundMessage, type Intent, type LocalCommand } from "../contracts";
 import { GoogleCalendarConnector } from "../calendar";
-import { createCrmConnector, type CallCounter } from "../crm";
+import { AirtableClient, AttioClient, type CallCounter } from "../crm";
 import { D1Budget, ExtractConfig, ModelExtractor, d1Storage } from "../extract";
 import { budgetLimitsFrom } from "../extract/budget";
 import { SendblueMessenger } from "../messaging/sendblue-reply";
@@ -98,50 +98,68 @@ export function d1AirtableCounter(db: AppD1Like, cap: number, now: () => Date = 
 
 export type SendblueSecrets = ConstructorParameters<typeof SendblueMessenger>[0];
 
+function notConfigured(actionId: string, kind: string, name: string): ActionResult {
+  return { actionId, kind, status: "failed", detail: `${name} is not configured yet; nothing was sent` };
+}
+
 /** Builds app dependencies for one job. Returns the missing secret names when setup is incomplete. */
 export function buildDeps(
   env: AppEnv,
   opts: { ownerPhone: string; messenger: SendblueMessenger; fetchFn?: typeof fetch; now?: () => Date },
 ): { ok: true; deps: AppDeps } | { ok: false; missing: string[] } {
-  const required: [string, string | undefined][] = [
-    ["ATTIO_TOKEN", env.ATTIO_TOKEN],
-    ["AIRTABLE_TOKEN", env.AIRTABLE_TOKEN],
-    ["AIRTABLE_BASE_ID", env.AIRTABLE_BASE_ID],
-    ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
-    ["GOOGLE_CLIENT_SECRET", env.GOOGLE_CLIENT_SECRET],
-    ["GOOGLE_REFRESH_TOKEN", env.GOOGLE_REFRESH_TOKEN],
-    ["GOOGLE_CALENDAR_ID", env.GOOGLE_CALENDAR_ID],
-  ];
-  const missing = required.filter(([, v]) => !v).map(([k]) => k);
-  if (missing.length > 0) return { ok: false, missing };
-
+  // Every integration is optional. A missing one is replaced by a stub whose actions fail with a clear
+  // "not configured yet" result, so one integration can be tested on its own and nothing is ever faked.
   const now = opts.now ?? (() => new Date());
   // Wrapped on purpose: the bare global fetch throws "Illegal invocation" when called as an object method on Workers.
   const fetchFn = opts.fetchFn ?? (((input, init) => fetch(input, init)) as typeof fetch);
   const config = loadConfig(env);
   const extractConfig = ExtractConfig.parse(config);
+  const attio = env.ATTIO_TOKEN ? new AttioClient({ token: env.ATTIO_TOKEN, fetch: fetchFn }) : null;
+  const airtable =
+    env.AIRTABLE_TOKEN && env.AIRTABLE_BASE_ID
+      ? new AirtableClient({
+          token: env.AIRTABLE_TOKEN,
+          baseId: env.AIRTABLE_BASE_ID,
+          fetch: fetchFn,
+          callCounter: d1AirtableCounter(env.DB, config.airtableMonthlyCap, now),
+        })
+      : null;
+  const crm: CrmConnector = {
+    findPerson: async (q) => {
+      if (!attio) throw new Error("Attio is not configured yet");
+      return attio.findPerson(q);
+    },
+    createPerson: async (p) => {
+      if (!attio) throw new Error("Attio is not configured yet");
+      return attio.createPerson(p);
+    },
+    appendNote: async (id, n) =>
+      attio ? attio.appendNote(id, n) : notConfigured(n.actionId, "attio_note", "Attio"),
+    upsertFollowUp: async (f) =>
+      airtable ? airtable.upsertFollowUp(f) : notConfigured(f.actionKey, "airtable_upsert", "Airtable"),
+  };
+  const google =
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_REFRESH_TOKEN && env.GOOGLE_CALENDAR_ID
+      ? new GoogleCalendarConnector({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+          refreshToken: env.GOOGLE_REFRESH_TOKEN,
+          calendarId: env.GOOGLE_CALENDAR_ID,
+          timeZone: config.timeZone,
+          fetch: fetchFn,
+        })
+      : null;
+  const calendar: CalendarConnector = {
+    create: async (e) => (google ? google.create(e) : notConfigured(e.eventId, "calendar_create", "Google Calendar")),
+    update: async (id, e) => (google ? google.update(id, e) : notConfigured(id, "calendar_update", "Google Calendar")),
+  };
   const metered = new MeteredExtractor(extractConfig, env.OPENAI_API_KEY, fetchFn);
   return {
     ok: true,
     deps: {
       messenger: opts.messenger,
-      crm: createCrmConnector({
-        attio: { token: env.ATTIO_TOKEN as string, fetch: fetchFn },
-        airtable: {
-          token: env.AIRTABLE_TOKEN as string,
-          baseId: env.AIRTABLE_BASE_ID as string,
-          fetch: fetchFn,
-          callCounter: d1AirtableCounter(env.DB, config.airtableMonthlyCap, now),
-        },
-      }),
-      calendar: new GoogleCalendarConnector({
-        clientId: env.GOOGLE_CLIENT_ID as string,
-        clientSecret: env.GOOGLE_CLIENT_SECRET as string,
-        refreshToken: env.GOOGLE_REFRESH_TOKEN as string,
-        calendarId: env.GOOGLE_CALENDAR_ID as string,
-        timeZone: config.timeZone,
-        fetch: fetchFn,
-      }),
+      crm,
+      calendar,
       extractor: metered,
       budget: new D1Budget(d1Storage(env.DB as never), budgetLimitsFrom(config), config.timeZone, now),
       store: createD1AppStore(env.DB, () => now().toISOString()),

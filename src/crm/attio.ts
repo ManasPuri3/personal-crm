@@ -23,8 +23,9 @@ import {
 export const ATTIO_BASE_URL = "https://api.attio.com/v2";
 const DEFAULT_TIMEOUT_MS = 10_000;
 const SEARCH_PAGE = 50;
-const NOTE_PAGE = 100;
-const NOTE_MAX_PAGES = 10;
+// Attio caps GET /notes at 50 per page (documented range 1-50); a larger limit is rejected.
+const NOTE_PAGE = 50;
+const NOTE_MAX_PAGES = 20;
 
 export interface AttioOptions {
   token: string;
