@@ -1,0 +1,38 @@
+[
+  {
+    "id": "short-note",
+    "category": "note",
+    "text": "Met Riley Sample at the synthetic robotics mixer. Send the deck Friday."
+  },
+  {
+    "id": "pending-time-answer",
+    "category": "pending-answer",
+    "text": "7 pm works",
+    "pending": { "kind": "need_field", "draftType": "event", "missing": ["time"], "title": "Call with Jordan Example", "date": "2027-01-08" }
+  },
+  {
+    "id": "event-request",
+    "category": "event",
+    "text": "Dinner with Alex Sample Thursday at 7 pm at Harbor Grill, about ninety minutes."
+  },
+  {
+    "id": "reschedule",
+    "category": "reschedule",
+    "text": "Actually move dinner with Alex Sample to 7:30 pm."
+  },
+  {
+    "id": "ambiguous-followup",
+    "category": "ambiguous",
+    "text": "Maybe coffee with Jordan Example sometime, not sure yet."
+  },
+  {
+    "id": "unicode-name",
+    "category": "unicode",
+    "text": "Met Zoë Ferrer-Ng (synthetic) at the design salon. Follow up on the café pilot next Tuesday."
+  },
+  {
+    "id": "long-note-near-cap",
+    "category": "long",
+    "text": "Synthetic meeting log. Riley Sample runs a small hardware team and wants a shared evaluation notebook for sensor drift tests. They mentioned three vendors, two pilot sites, and a budget review in March. Riley asked for a short list of benchmark datasets and a clear owner for the handoff. Send the dataset list Friday and loop in the synthetic ops contact. Riley also prefers async updates over calls and wants a monthly summary. Note the preference and the March review date. Revisit the pilot scope after the handoff meeting, and keep the notes short for the weekly sync. Confirm whether the second site can share anonymized logs. Riley will introduce a colleague named Morgan Sample later this quarter. "
+  }
+]
