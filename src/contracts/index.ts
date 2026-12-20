@@ -88,6 +88,7 @@ export const Config = z.object({
   dinnerMinutes: z.number().default(90),
   otherMinutes: z.number().default(60),
   aiEnabled: z.boolean().default(false),
+  openaiModel: z.string().min(1).default("gpt-6-luna"),
   modelCallsPerDay: z.number().default(10),
   modelTokensPerMonth: z.number().default(20000),
   modelTokensLifetime: z.number().default(0),

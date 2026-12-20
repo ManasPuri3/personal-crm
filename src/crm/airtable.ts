@@ -109,7 +109,6 @@ export class AirtableClient {
       [FOLLOWUP_FIELDS.actionKey]: f.actionKey,
       [FOLLOWUP_FIELDS.attioContact]: f.attioId.trim(),
       [FOLLOWUP_FIELDS.task]: f.task.trim(),
-      [FOLLOWUP_FIELDS.status]: "Open",
       [FOLLOWUP_FIELDS.updatedAt]: this.now().toISOString(),
     };
     // An omitted due date leaves the stored date unchanged (Airtable merges only sent fields).
@@ -136,7 +135,22 @@ export class AirtableClient {
       const updated = arrayOf(rec.updatedRecords).map(asString).filter((s): s is string => s !== undefined);
       const providerId =
         asString(asRecord(arrayOf(rec.records)[0])?.id) ?? created[0] ?? updated[0];
-      const detail = created.length > 0 ? "follow-up created" : "follow-up updated in place (same action key)";
+      if (created.length === 0) {
+        // Status is never sent on update, so a completed task is not reopened by a deadline change.
+        return { ...base, status: "succeeded", providerId, detail: "follow-up updated in place (same action key)" };
+      }
+      // New record: set the initial Status once. Setting a fixed value is safe to retry.
+      const set = await callSafe(
+        this.deps,
+        {
+          method: "PATCH",
+          url: `${this.url}/${created[0]}`,
+          headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ fields: { [FOLLOWUP_FIELDS.status]: "Open" } }),
+        },
+        () => this.counter.reserve(),
+      );
+      const detail = set.kind === "ok" ? "follow-up created" : "follow-up created, but its Status could not be set to Open";
       return { ...base, status: "succeeded", providerId, detail };
     }
     if (out.kind === "rejected") {

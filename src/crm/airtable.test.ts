@@ -21,6 +21,14 @@ function fakeAirtable(opts: { failStatuses?: number[]; hangAfterApply?: number }
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     paths.push(String(input));
     const body = JSON.parse(String(init?.body ?? "{}"));
+    const recMatch = /\/(rec_synth_\d+)$/.exec(String(input));
+    if (recMatch) {
+      // Record-level PATCH (used once to set the initial Status on a new record).
+      const row = rows.find((x) => x.id === recMatch[1]);
+      if (!row) return json(404, { error: { type: "NOT_FOUND" } });
+      Object.assign(row.fields, body.fields);
+      return json(200, row);
+    }
     const key: string = body.performUpsert.fieldsToMergeOn[0];
 
     const failStatus = failQueue.shift();
@@ -86,6 +94,16 @@ describe("upsertFollowUp", () => {
     expect(f.paths[0]).toContain("/appSynthetic01/Follow-ups");
   });
 
+  it("a deadline change never resets Status, so a completed task stays completed", async () => {
+    const f = fakeAirtable();
+    const client = new AirtableClient({ ...base, fetch: f.fetchFn });
+    await client.upsertFollowUp({ actionKey: "act_synth_300", attioId: "pp_maya", task: "Repo", dueDate: "2027-01-08" });
+    f.rows[0]!.fields[FOLLOWUP_FIELDS.status] = "Done"; // owner completes it in Airtable
+    await client.upsertFollowUp({ actionKey: "act_synth_300", attioId: "pp_maya", task: "Repo", dueDate: "2027-01-15" });
+    expect(f.rows[0]!.fields[FOLLOWUP_FIELDS.status]).toBe("Done");
+    expect(f.rows[0]!.fields[FOLLOWUP_FIELDS.dueDate]).toBe("2027-01-15");
+  });
+
   it("a changed deadline updates the same record", async () => {
     const f = fakeAirtable();
     const client = new AirtableClient({ ...base, fetch: f.fetchFn });
@@ -104,7 +122,7 @@ describe("upsertFollowUp", () => {
     const r = await client.upsertFollowUp({ actionKey: "act_synth_300", attioId: "pp_maya", task: "Call", dueDate: "2027-02-01" });
     expect(r.status).toBe("succeeded");
     expect(f.rows).toHaveLength(1);
-    expect(counter.used()).toBe(2);
+    expect(counter.used()).toBe(3); // 429, upsert, then one call to set the initial Status
   });
 
   it("re-running after exhausted timeouts converges on one record", async () => {
@@ -121,7 +139,7 @@ describe("upsertFollowUp", () => {
 
   it("refuses at the injected cap without sending", async () => {
     const f = fakeAirtable();
-    const counter = createMonthlyCallCounter({ cap: 2 });
+    const counter = createMonthlyCallCounter({ cap: 4 }); // a new record costs two calls: upsert + initial Status
     const client = new AirtableClient({ ...base, fetch: f.fetchFn, callCounter: counter });
     const input = { attioId: "pp_maya", task: "Call", dueDate: "2027-04-01" };
     expect((await client.upsertFollowUp({ ...input, actionKey: "act_synth_501" })).status).toBe("succeeded");
@@ -129,7 +147,7 @@ describe("upsertFollowUp", () => {
     const refused = await client.upsertFollowUp({ ...input, actionKey: "act_synth_503" });
     expect(refused.status).toBe("failed");
     expect(refused.detail).toContain("cap");
-    expect(f.paths).toHaveLength(2);
+    expect(f.paths).toHaveLength(4);
     expect(f.rows).toHaveLength(2);
   });
 
@@ -138,7 +156,7 @@ describe("upsertFollowUp", () => {
     const f = fakeAirtable();
     const client = new AirtableClient({ ...base, fetch: f.fetchFn });
     const input = { attioId: "pp_maya", task: "Call", dueDate: "2027-05-01" };
-    for (let i = 0; i < 800; i++) {
+    for (let i = 0; i < 400; i++) { // 400 new records x 2 calls = the 800 cap
       const r = await client.upsertFollowUp({ ...input, actionKey: `act_synth_${1000 + i}` });
       expect(r.status).toBe("succeeded");
     }

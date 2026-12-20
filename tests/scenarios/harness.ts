@@ -22,63 +22,8 @@ import type {
 } from "../../src/contracts";
 import type { World } from "../../demo/mocks";
 
-export interface ActionRecord {
-  actionId: string;
-  jobId: string;
-  kind: string;
-  status: string;
-  providerId?: string;
-  detail?: string;
-}
-
-export interface EventRecord {
-  eventId: string;
-  title: string;
-  startIso: string;
-  link?: string;
-}
-
-/** Persistence the app needs. Mirrors the D1 tables (receipts, pending, actions, events). */
-export interface AppStore {
-  receipts: {
-    claim(providerMessageId: string, receivedAtIso: string, leaseOwner: string): Promise<"claimed" | "duplicate">;
-    markDone(providerMessageId: string): Promise<void>;
-  };
-  pending: {
-    get(sender: string): Promise<PendingAction | null>;
-    put(p: PendingAction): Promise<void>;
-    delete(sender: string): Promise<void>;
-  };
-  actions: {
-    begin(a: { actionId: string; jobId: string; kind: string }): Promise<{ state: "new" } | { state: "exists"; row: ActionRecord }>;
-    finish(actionId: string, result: ActionResult): Promise<void>;
-    get(actionId: string): Promise<ActionRecord | null>;
-  };
-  events: {
-    remember(e: EventRecord): Promise<void>;
-    list(): Promise<EventRecord[]>;
-  };
-}
-
-export interface AppDeps {
-  messenger: Messenger;
-  crm: CrmConnector;
-  calendar: CalendarConnector;
-  extractor: Extractor;
-  budget: Budget;
-  store: AppStore;
-  config: Config;
-  /** The only sender allowed to trigger work. */
-  ownerSender: string;
-  clock: { nowIso(): string };
-  newId(): string;
-}
-
-export interface HandleOutcome {
-  outcome: "processed" | "duplicate" | "ignored" | "rejected";
-}
-
-export type HandleInbound = (deps: AppDeps, msg: InboundMessage) => Promise<HandleOutcome>;
+import type { AppDeps, HandleInbound } from "../../src/app/types";
+export type { ActionRecord, EventRecord, AppStore, AppDeps, HandleOutcome, HandleInbound } from "../../src/app/types";
 
 /** Module path the lead must export `handleInbound` from. Typed as string so tsc does not require it to exist. */
 export const APP_ENTRY: string = "../../src/app/index";

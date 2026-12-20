@@ -323,6 +323,7 @@ export interface EventRow {
   eventId: string;
   title: string;
   startIso: string;
+  endIso?: string;
   link?: string;
 }
 
@@ -373,7 +374,9 @@ export class MemoryStore {
 
   readonly events = {
     remember: async (e: EventRow): Promise<void> => {
-      this.eventRows.push({ ...e });
+      const i = this.eventRows.findIndex((r) => r.eventId === e.eventId);
+      if (i >= 0) this.eventRows[i] = { ...e };
+      else this.eventRows.push({ ...e });
     },
     list: async (): Promise<EventRow[]> => this.eventRows.map((e) => ({ ...e })),
   };

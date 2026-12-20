@@ -4,11 +4,13 @@ import { processInbound } from "./consumer";
 import { handleSendblueWebhook } from "./ingress";
 import type { InboundJob, JobQueue } from "./ports";
 import { SendblueMessenger } from "./sendblue-reply";
+import { handleInbound } from "../app";
+import { buildDeps, type AppEnv } from "../app/wire";
 
 /** Public path to register as the Sendblue `receive` webhook URL. */
 export const SENDBLUE_WEBHOOK_PATH = "/webhooks/sendblue";
 
-export interface Env extends MessagingEnvBindings {
+export interface Env extends MessagingEnvBindings, Omit<AppEnv, "DB"> {
   DB: D1Database;
   INBOUND_QUEUE: Queue<InboundJob>;
   /** Optional: IANA timezone for later stages. Not used by messaging. */
@@ -61,6 +63,24 @@ export default {
       sharedLine: loaded.config.sharedLine,
       ownerPhone: loaded.config.ownerPhone,
     });
+    // Orchestration for everything except ping. Builds real connectors per job from Worker secrets.
+    const route = async (job: InboundJob): Promise<void> => {
+      const built = buildDeps(
+        { ...env, DB: env.DB as unknown as AppEnv["DB"] },
+        { ownerPhone: loaded.config.ownerPhone, messenger },
+      );
+      if (!built.ok) {
+        // Names only, never values. Reply once so setup gaps are visible on the phone.
+        console.log(JSON.stringify({ event: "app_setup_incomplete", names: built.missing }));
+        await messenger.send(
+          loaded.config.ownerPhone,
+          `Setup is incomplete, so nothing was saved. Missing: ${built.missing.join(", ")}.`,
+          `setup:${job.providerMessageId}`,
+        );
+        return;
+      }
+      await handleInbound(built.deps, job);
+    };
     for (const message of batch.messages) {
       try {
         const outcome = await processInbound(message.body, {
@@ -69,6 +89,7 @@ export default {
           receipts: store,
           actions: store,
           messenger,
+          route,
         });
         if (outcome === "retry") message.retry();
         else message.ack();

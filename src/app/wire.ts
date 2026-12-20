@@ -1,0 +1,153 @@
+import { Config, type Budget, type Extractor, type InboundMessage, type Intent, type LocalCommand } from "../contracts";
+import { GoogleCalendarConnector } from "../calendar";
+import { createCrmConnector, type CallCounter } from "../crm";
+import { D1Budget, ExtractConfig, ModelExtractor, d1Storage } from "../extract";
+import { budgetLimitsFrom } from "../extract/budget";
+import { SendblueMessenger } from "../messaging/sendblue-reply";
+import { createD1AppStore, type AppD1Like } from "./d1-store";
+import type { UsageReporter } from "./index";
+import type { AppDeps } from "./types";
+
+/** Secrets and vars the app needs beyond the messaging bindings. Names only; values live in Worker secrets. */
+export interface AppEnv {
+  DB: AppD1Like;
+  TIMEZONE?: string;
+  ATTIO_TOKEN?: string;
+  AIRTABLE_TOKEN?: string;
+  AIRTABLE_BASE_ID?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_REFRESH_TOKEN?: string;
+  GOOGLE_CALENDAR_ID?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_MODEL?: string;
+  /** Must be exactly "true" to allow any model call. Default off. */
+  AI_ENABLED?: string;
+  MODEL_CALLS_PER_DAY?: string;
+  MODEL_TOKENS_PER_MONTH?: string;
+  MODEL_TOKENS_LIFETIME?: string;
+  AIRTABLE_MONTHLY_CAP?: string;
+}
+
+const num = (v: string | undefined): number | undefined => {
+  if (v === undefined || v.trim() === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+export function loadConfig(env: AppEnv): Config {
+  return Config.parse({
+    ...(env.TIMEZONE ? { timeZone: env.TIMEZONE } : {}),
+    aiEnabled: env.AI_ENABLED === "true",
+    ...(env.OPENAI_MODEL ? { openaiModel: env.OPENAI_MODEL } : {}),
+    ...(num(env.MODEL_CALLS_PER_DAY) !== undefined ? { modelCallsPerDay: num(env.MODEL_CALLS_PER_DAY) } : {}),
+    ...(num(env.MODEL_TOKENS_PER_MONTH) !== undefined ? { modelTokensPerMonth: num(env.MODEL_TOKENS_PER_MONTH) } : {}),
+    ...(num(env.MODEL_TOKENS_LIFETIME) !== undefined ? { modelTokensLifetime: num(env.MODEL_TOKENS_LIFETIME) } : {}),
+    ...(num(env.AIRTABLE_MONTHLY_CAP) !== undefined ? { airtableMonthlyCap: num(env.AIRTABLE_MONTHLY_CAP) } : {}),
+  });
+}
+
+/** Reserve reports true so the app's own reservation is the only one; record() keeps the measured usage. */
+class UsageCapture implements Budget {
+  requested = false;
+  tokens: number | null = null;
+  async reserve(): Promise<boolean> {
+    return true;
+  }
+  async record(actual: number | null): Promise<void> {
+    this.requested = true;
+    this.tokens = actual;
+  }
+  take(): { requested: boolean; tokens: number | null } {
+    const out = { requested: this.requested, tokens: this.tokens };
+    this.requested = false;
+    this.tokens = null;
+    return out;
+  }
+}
+
+/** Wraps the model extractor so the app can read real token usage after a call and settle its budget once. */
+export class MeteredExtractor implements Extractor, UsageReporter {
+  private readonly capture = new UsageCapture();
+  private readonly inner: ModelExtractor;
+  constructor(config: ExtractConfig, apiKey: string | undefined, fetchFn: typeof fetch) {
+    this.inner = new ModelExtractor({ config, apiKey, fetch: fetchFn, budget: this.capture });
+  }
+  extract(msg: InboundMessage, pendingHint?: unknown): Promise<Intent | LocalCommand> {
+    return this.inner.extract(msg, pendingHint);
+  }
+  takeUsage(): { requested: boolean; tokens: number | null } {
+    return this.capture.take();
+  }
+}
+
+/** Airtable call counter on the shared D1 budget table, per UTC month. Atomic: one conditional UPDATE. */
+export function d1AirtableCounter(db: AppD1Like, cap: number, now: () => Date = () => new Date()): CallCounter {
+  return {
+    async reserve() {
+      const period = `month:${now().toISOString().slice(0, 7)}`;
+      await db.prepare("INSERT OR IGNORE INTO budget (scope, period, used) VALUES ('airtable_calls', ?, 0)").bind(period).run();
+      const r = await db
+        .prepare("UPDATE budget SET used = used + 1 WHERE scope = 'airtable_calls' AND period = ? AND used + 1 <= ?")
+        .bind(period, cap)
+        .run();
+      return r.meta.changes === 1;
+    },
+  };
+}
+
+export type SendblueSecrets = ConstructorParameters<typeof SendblueMessenger>[0];
+
+/** Builds app dependencies for one job. Returns the missing secret names when setup is incomplete. */
+export function buildDeps(
+  env: AppEnv,
+  opts: { ownerPhone: string; messenger: SendblueMessenger; fetchFn?: typeof fetch; now?: () => Date },
+): { ok: true; deps: AppDeps } | { ok: false; missing: string[] } {
+  const required: [string, string | undefined][] = [
+    ["ATTIO_TOKEN", env.ATTIO_TOKEN],
+    ["AIRTABLE_TOKEN", env.AIRTABLE_TOKEN],
+    ["AIRTABLE_BASE_ID", env.AIRTABLE_BASE_ID],
+    ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
+    ["GOOGLE_CLIENT_SECRET", env.GOOGLE_CLIENT_SECRET],
+    ["GOOGLE_REFRESH_TOKEN", env.GOOGLE_REFRESH_TOKEN],
+    ["GOOGLE_CALENDAR_ID", env.GOOGLE_CALENDAR_ID],
+  ];
+  const missing = required.filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length > 0) return { ok: false, missing };
+
+  const now = opts.now ?? (() => new Date());
+  const fetchFn = opts.fetchFn ?? fetch;
+  const config = loadConfig(env);
+  const extractConfig = ExtractConfig.parse(config);
+  const metered = new MeteredExtractor(extractConfig, env.OPENAI_API_KEY, fetchFn);
+  return {
+    ok: true,
+    deps: {
+      messenger: opts.messenger,
+      crm: createCrmConnector({
+        attio: { token: env.ATTIO_TOKEN as string, fetch: fetchFn },
+        airtable: {
+          token: env.AIRTABLE_TOKEN as string,
+          baseId: env.AIRTABLE_BASE_ID as string,
+          fetch: fetchFn,
+          callCounter: d1AirtableCounter(env.DB, config.airtableMonthlyCap, now),
+        },
+      }),
+      calendar: new GoogleCalendarConnector({
+        clientId: env.GOOGLE_CLIENT_ID as string,
+        clientSecret: env.GOOGLE_CLIENT_SECRET as string,
+        refreshToken: env.GOOGLE_REFRESH_TOKEN as string,
+        calendarId: env.GOOGLE_CALENDAR_ID as string,
+        timeZone: config.timeZone,
+        fetch: fetchFn,
+      }),
+      extractor: metered,
+      budget: new D1Budget(d1Storage(env.DB as never), budgetLimitsFrom(config), config.timeZone, now),
+      store: createD1AppStore(env.DB, () => now().toISOString()),
+      config,
+      ownerSender: opts.ownerPhone,
+      clock: { nowIso: () => now().toISOString() },
+      newId: () => crypto.randomUUID(),
+    },
+  };
+}
