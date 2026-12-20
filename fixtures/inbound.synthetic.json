@@ -1,0 +1,6 @@
+[
+  { "providerMessageId": "m1", "sender": "+15550000001", "receivedAtIso": "2027-01-05T10:00:00-08:00", "text": "ping" },
+  { "providerMessageId": "m2", "sender": "+15550000001", "receivedAtIso": "2027-01-05T10:01:00-08:00", "text": "Met Maya Chen at the Stanford AI meetup. She works on evals. Send her my repo Friday." },
+  { "providerMessageId": "m3", "sender": "+15550000001", "receivedAtIso": "2027-01-05T10:02:00-08:00", "text": "Call with Jordan Friday." },
+  { "providerMessageId": "m4", "sender": "+15550000001", "receivedAtIso": "2027-01-05T10:03:00-08:00", "text": "event Dinner with Maya | 2027-01-07 | 19:00 | 90m | Tamarine" }
+]
