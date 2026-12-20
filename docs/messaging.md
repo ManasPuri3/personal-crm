@@ -48,7 +48,7 @@ Checked against the public docs on 2026-12-19 (fetched during the build):
 - Receive webhook: POST with a JSON body. Inbound fields used: `content`, `is_outbound`, `status` (`RECEIVED`), `message_handle`, `date_sent`, `from_number`, `number`, `to_number`, `media_url`, `message_type`, `group_id`.
 - Outbound status updates arrive on the same receive webhook with `is_outbound: true`. These are ignored.
 - Webhook URLs are account-level. Every line on the account shares them.
-- Secrets: the docs say the configured secret is "included in the webhook request headers". The docs say to check it, but the header name is **UNVERIFIED** (the code assumes `sb-signing-secret`, see `SENDBLUE_SECRET_HEADER`).
+- Secrets: the docs say the configured secret is "included in the webhook request headers". The docs say to check it, but the header name is **VERIFIED LIVE (2026-12-20)**: Sendblue sends `sb-signing-secret` (plus an `x-sendblue-signature` header, not used). The webhook must be registered **with a secret**, or no header is sent and every delivery is a 401.
 - Retry: Sendblue retries on 5xx up to 3 times and waits 45 seconds. Endpoints must be idempotent. This is why dedupe is keyed by `message_handle`.
 - Send API: `POST https://api.sendblue.com/api/send-message`, headers `sb-api-key-id` and `sb-api-secret-key`, body `number`, `from_number`, `content`. `from_number` is **required on free shared-line plans**.
 - Free shared-line plans: recipients must be verified contacts. The owner phone must text the shared line once after `sendblue add-contact` (or the dashboard) before replies are routed.
@@ -114,7 +114,7 @@ Goal: a real iPhone text gets a deterministic reply with the laptop off, and no 
 If there is no reply:
 
 - Run `npx wrangler tail --config wrangler.local.toml`. Logs show reason codes only, for example `unapproved_sender`, `wrong_line`, or `outbound_echo`.
-- `401` in logs or the Sendblue delivery log means the secret header name or value is wrong. Check the UNVERIFIED header name first.
+- `401` in logs or the Sendblue delivery log means the secret header name or value is wrong. Check that the webhook was registered with a secret (Sendblue sends no secret header otherwise), then the value.
 - A `wrong_line` reason means the webhook `to_number` differs from `SENDBLUE_SHARED_LINE`.
 - An `unapproved_sender` reason means the owner number in `OWNER_PHONE` does not match `from_number` exactly (E.164, with `+`).
 
@@ -135,3 +135,9 @@ If there is no reply:
 - Media and group chats are ignored by design. Email-origin iMessages are ignored because only E.164 senders are allowed.
 - Workers Free quotas (requests, D1 reads and writes, Queue operations) are not restated here. Check the linked PRD pages before go-live and record the measured usage.
 - `wrangler.local.toml` should be added to `.gitignore` by the lead. This branch does not edit `.gitignore`.
+
+## Live findings (ping -> pong, 2026-12-20)
+
+- A `401` from the Worker with no secret header in the request means the Sendblue webhook was registered without a secret.
+- A reply `uncertain` with "network or timeout" immediately after a valid delivery was the global `fetch` being called as an object method (Workers throws `Illegal invocation`). Always wrap it: `(input, init) => fetch(input, init)`.
+- A reply `failed ... HTTP 401` means the Sendblue API key or secret is wrong (check they are not swapped).

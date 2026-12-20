@@ -26,8 +26,8 @@ Use a designated test calendar first. See [calendar.md](calendar.md) for consent
 
 | Check | Needs |
 |---|---|
-| `ping` -> `pong`, laptop off | Sendblue, Cloudflare |
-| Webhook secret header name matches `sb-signing-secret` | A real test delivery |
+| `ping` -> `pong`, laptop off | **PASSED 2026-12-20** (reply action `succeeded`; owner to confirm the pong arrived on the phone) |
+| Webhook secret header name matches `sb-signing-secret` | **PASSED 2026-12-20** (real delivery) |
 | Attio person match, note, no duplicate on replay | Attio token |
 | Airtable upsert, deadline change updates same row | Airtable token and table |
 | Calendar create, reschedule same event, no invitations | Google consent |
