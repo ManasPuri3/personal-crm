@@ -35,7 +35,8 @@ export class SendblueMessenger implements Messenger {
 
   constructor(
     private readonly cfg: SendblueReplyConfig,
-    private readonly fetchImpl: typeof fetch = fetch,
+    // Wrapped on purpose: on Workers, calling the global fetch as a method of another object throws "Illegal invocation".
+    private readonly fetchImpl: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch,
   ) {
     this.baseUrl = cfg.baseUrl ?? SENDBLUE_API_BASE;
     this.timeoutMs = cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS;

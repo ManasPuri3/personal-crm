@@ -563,3 +563,24 @@ describe("worker wiring (mocks only)", () => {
     expect(sent).toEqual({ number: OWNER, from_number: LINE, content: "pong" });
   });
 });
+
+describe("default fetch binding (Workers runtime rule)", () => {
+  it("SendblueMessenger calls the global fetch with no `this`, so it cannot throw Illegal invocation", async () => {
+    const real = globalThis.fetch;
+    let seenThis: unknown = "unset";
+    // workerd throws when the global fetch is invoked with any `this` other than undefined/globalThis.
+    globalThis.fetch = function (this: unknown) {
+      seenThis = this;
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve(new Response(JSON.stringify({ status: "QUEUED", message_handle: "h-1" }), { status: 200 }));
+    } as typeof fetch;
+    try {
+      const m = new SendblueMessenger({ apiKey: "k", apiSecret: "s", sharedLine: "+12025550100", ownerPhone: "+12025550101" });
+      const r = await m.send("+12025550101", "pong", "reply:test");
+      expect(r.status).toBe("succeeded");
+      expect(seenThis === undefined || seenThis === globalThis).toBe(true);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});

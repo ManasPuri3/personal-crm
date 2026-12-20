@@ -116,7 +116,8 @@ export function buildDeps(
   if (missing.length > 0) return { ok: false, missing };
 
   const now = opts.now ?? (() => new Date());
-  const fetchFn = opts.fetchFn ?? fetch;
+  // Wrapped on purpose: the bare global fetch throws "Illegal invocation" when called as an object method on Workers.
+  const fetchFn = opts.fetchFn ?? (((input, init) => fetch(input, init)) as typeof fetch);
   const config = loadConfig(env);
   const extractConfig = ExtractConfig.parse(config);
   const metered = new MeteredExtractor(extractConfig, env.OPENAI_API_KEY, fetchFn);
