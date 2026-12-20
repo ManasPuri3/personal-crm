@@ -1,0 +1,17 @@
+{
+  "_comment": "SYNTHETIC outbound echo delivered to a receive webhook. Must be ignored.",
+  "content": "pong",
+  "is_outbound": true,
+  "status": "SENT",
+  "error_code": null,
+  "message_handle": "00000000-0000-4000-8000-000000000002",
+  "date_sent": "2027-01-05T18:00:01.000Z",
+  "from_number": "+15550000000",
+  "number": "+15550000001",
+  "to_number": "+15550000001",
+  "media_url": "",
+  "message_type": "message",
+  "group_id": "",
+  "sendblue_number": null,
+  "service": "iMessage"
+}
