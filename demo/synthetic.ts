@@ -5,8 +5,8 @@
  */
 import type { Intent, LocalCommand } from "../src/contracts";
 
-export const OWNER_SENDER = "+15550000001";
-export const OTHER_SENDER = "+15550000009";
+export const OWNER_SENDER = "+12025550101";
+export const OTHER_SENDER = "+12025550109";
 /** Tuesday, 2027-01-05, 10:00 Pacific. Friday is 2027-01-08, Thursday is 2027-01-07. */
 export const START_ISO = "2027-01-05T10:00:00-08:00";
 export const TIME_ZONE = "America/Los_Angeles";

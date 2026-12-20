@@ -75,7 +75,7 @@ export function okResponse(outputText: string, usage: Record<string, number> | n
 }
 
 export function msg(text: string, receivedAtIso = "2027-01-05T10:00:00-08:00"): InboundMessage {
-  return { providerMessageId: `synthetic-${Math.random().toString(36).slice(2)}`, sender: "+15550000001", receivedAtIso, text };
+  return { providerMessageId: `synthetic-${Math.random().toString(36).slice(2)}`, sender: "+12025550101", receivedAtIso, text };
 }
 
 /** Config with AI on and a non-zero lifetime allowance. Values are synthetic. */

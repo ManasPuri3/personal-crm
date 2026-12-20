@@ -16,8 +16,8 @@ import type { InboundJob, JobQueue } from "./ports";
 import worker, { SENDBLUE_WEBHOOK_PATH, type Env } from "./worker";
 
 // Synthetic constants only. 555 numbers and a made-up secret.
-const OWNER = "+15550000001";
-const LINE = "+15550000000";
+const OWNER = "+12025550101";
+const LINE = "+12025550100";
 const SECRET = "synthetic-webhook-secret-0123456789";
 const URL_WEBHOOK = `https://worker.example.test${SENDBLUE_WEBHOOK_PATH}`;
 
@@ -150,17 +150,17 @@ describe("webhook security", () => {
   });
 
   it("fails closed when configuration is missing, naming only the variables", () => {
-    const loaded = loadMessagingConfig({ OWNER_PHONE: "+15550000001", SENDBLUE_SHARED_LINE: "not-a-phone" });
+    const loaded = loadMessagingConfig({ OWNER_PHONE: "+12025550101", SENDBLUE_SHARED_LINE: "not-a-phone" });
     expect(loaded.ok).toBe(false);
     if (!loaded.ok) {
       expect(loaded.missing).toEqual(expect.arrayContaining(["SENDBLUE_SHARED_LINE", "SENDBLUE_WEBHOOK_SECRET"]));
-      expect(JSON.stringify(loaded)).not.toContain("+15550000001");
+      expect(JSON.stringify(loaded)).not.toContain("+12025550101");
     }
   });
 
   it("normalizes phone numbers to E.164 and rejects malformed ones", () => {
-    expect(normalizePhone("+1 (555) 000-0001")).toBe("+15550000001");
-    expect(normalizePhone("5550000001")).toBeUndefined();
+    expect(normalizePhone("+1 (202) 555-0101")).toBe("+12025550101");
+    expect(normalizePhone("2025550101")).toBeUndefined();
     expect(normalizePhone("person@example.test")).toBeUndefined();
   });
 });
@@ -195,7 +195,7 @@ describe("ingress filtering", () => {
     const base = { ctx: { ownerPhone: OWNER, sharedLine: LINE, nowIso: "2027-01-05T18:00:05.000Z" } };
     const group = normalizeSendblueInbound(fixture("sendblue-group-message.synthetic.json"), base.ctx);
     expect(group).toEqual({ kind: "ignore", reason: "group_message" });
-    const otherLine = normalizeSendblueInbound({ ...inboundFixture(), to_number: "+15550000009" }, base.ctx);
+    const otherLine = normalizeSendblueInbound({ ...inboundFixture(), to_number: "+12025550109" }, base.ctx);
     expect(otherLine).toEqual({ kind: "ignore", reason: "wrong_line" });
   });
 
@@ -423,7 +423,7 @@ describe("consumer: ping to pong", () => {
   });
 
   it("refuses a job whose sender is not the owner, without touching the receipt", async () => {
-    const j = { ...job(), sender: "+15550009999" };
+    const j = { ...job(), sender: "+12025550199" };
     await seedReceipt({ ...j, sender: OWNER });
     const { send, messenger } = messengerFake();
     const store = new D1Store(asD1(db));
@@ -506,7 +506,7 @@ describe("sendblue reply adapter", () => {
   it("refuses any destination other than the owner without a network call", async () => {
     const fetchFn = vi.fn(async () => jsonRes(200, { message_handle: "x" }));
     const messenger = new SendblueMessenger(cfg, fetchFn as unknown as typeof fetch);
-    const res = await messenger.send("+15550009999", "pong", "k");
+    const res = await messenger.send("+12025550199", "pong", "k");
     expect(res.status).toBe("failed");
     expect(fetchFn).not.toHaveBeenCalled();
   });

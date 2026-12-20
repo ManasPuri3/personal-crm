@@ -3,7 +3,7 @@
 Provenance: **MOCKED**. Every connector, the model, and the clock are in-memory fakes with synthetic people.
 Nothing here proves behavior against Sendblue, Attio, Airtable, Google Calendar, or OpenAI.
 
-Totals: 356 passed, 0 failed, 0 skipped, of 356 tests.
+Totals: 357 passed, 0 failed, 0 skipped, of 357 tests.
 
 Model tokens actually used: **0**. No live model request was made. Scenario "model calls" are scripted stand-ins,
 and `docs/extract.md` lists the offline token-estimate eval (estimates only, not measured usage).
@@ -22,7 +22,7 @@ and `docs/extract.md` lists the offline token-estimate eval (estimates only, not
 | `src/extract/test/local.test.ts` | 27 | 0 | 0 |
 | `src/extract/test/token-eval.test.ts` | 11 | 0 | 0 |
 | `src/messaging/messaging.test.ts` | 38 | 0 | 0 |
-| `tests/app-d1.test.ts` | 4 | 0 | 0 |
+| `tests/app-d1.test.ts` | 5 | 0 | 0 |
 | `tests/contracts.test.ts` | 3 | 0 | 0 |
 | `tests/scenarios/budget.test.ts` | 8 | 0 | 0 |
 | `tests/scenarios/events.test.ts` | 11 | 0 | 0 |

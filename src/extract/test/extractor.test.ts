@@ -195,7 +195,7 @@ describe("request shape", () => {
     expect(sent).not.toContain("evt_SECRETID");
     expect(sent).not.toContain("SECRET RAW BODY");
     expect(sent).not.toContain("hidden@example.com");
-    expect(sent).not.toContain("+15550000001");
+    expect(sent).not.toContain("+12025550101");
   });
 
   it("ignores a malformed pending hint without failing", async () => {

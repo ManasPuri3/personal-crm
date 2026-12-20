@@ -147,9 +147,9 @@ describe("mock harness self-checks (always run)", () => {
     expect(d.ownerSender).toBe(OWNER_SENDER);
   });
 
-  it("synthetic data: 555 numbers, reserved example domains, invented names only", () => {
-    expect(OWNER_SENDER).toMatch(/^\+1555\d{7}$/);
-    expect(OTHER_SENDER).toMatch(/^\+1555\d{7}$/);
+  it("synthetic data: reserved fictional 555-01xx numbers, reserved example domains, invented names only", () => {
+    expect(OWNER_SENDER).toMatch(/^\+1\d{3}55501\d{2}$/);
+    expect(OTHER_SENDER).toMatch(/^\+1\d{3}55501\d{2}$/);
     for (const p of SEED_PEOPLE) {
       if (p.email) expect(p.email).toMatch(/@example\.(com|org|net)$/);
     }

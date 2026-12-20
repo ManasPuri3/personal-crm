@@ -71,6 +71,18 @@ export class D1Store implements ReceiptStore, ActionLog {
       .run();
   }
 
+  /**
+   * Expiry for raw inbound bodies: clears the stored text of any receipt that never completed and is older
+   * than the cutoff. Completed receipts were already cleared. Returns how many bodies were cleared.
+   */
+  async purgeStaleBodies(cutoffIso: string): Promise<number> {
+    const res = await this.db
+      .prepare("UPDATE receipts SET body = NULL WHERE body IS NOT NULL AND status != 'done' AND received_at < ?")
+      .bind(cutoffIso)
+      .run();
+    return res.meta.changes;
+  }
+
   async status(providerMessageId: string): Promise<string | null> {
     const row = await this.db
       .prepare("SELECT status FROM receipts WHERE provider_msg_id = ?")

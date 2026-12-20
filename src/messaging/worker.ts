@@ -57,6 +57,8 @@ export default {
       return;
     }
     const store = new D1Store(env.DB as unknown as ConstructorParameters<typeof D1Store>[0]);
+    // Opportunistic expiry of raw message text that never completed (no cron, no background scan).
+    await store.purgeStaleBodies(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()).catch(() => undefined);
     const messenger = new SendblueMessenger({
       apiKey: loaded.config.sendblueApiKey,
       apiSecret: loaded.config.sendblueApiSecret,

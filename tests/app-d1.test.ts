@@ -86,3 +86,21 @@ describe("app on real D1 SQL", () => {
     expect(dump).not.toContain("Met at the AI meetup");
   });
 });
+
+describe("raw inbound body expiry", () => {
+  it("clears bodies of unfinished receipts older than the cutoff and leaves fresh ones", async () => {
+    const { D1Store } = await import("../src/messaging/d1-store");
+    const db = open();
+    const store = new D1Store(asD1(db) as never);
+    await store.insertIfNew("old_unfinished", "2027-01-01T00:00:00.000Z", "private text A");
+    await store.insertIfNew("fresh_unfinished", "2027-01-05T09:00:00.000Z", "private text B");
+    await store.insertIfNew("old_done", "2027-01-01T00:00:00.000Z", "private text C");
+    await store.complete("old_done"); // completion already clears the body
+    const cleared = await store.purgeStaleBodies("2027-01-04T00:00:00.000Z");
+    expect(cleared).toBe(1);
+    const body = (id: string) => (db.prepare("SELECT body FROM receipts WHERE provider_msg_id = ?").get(id) as { body: string | null }).body;
+    expect(body("old_unfinished")).toBeNull();
+    expect(body("fresh_unfinished")).toBe("private text B");
+    expect(body("old_done")).toBeNull();
+  });
+});
